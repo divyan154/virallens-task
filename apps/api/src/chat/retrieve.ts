@@ -1,6 +1,6 @@
 import { pool } from "../db/pool";
 import { COLLECTION, qdrant } from "../qdrant/client";
-import { embedQuery, rerank } from "../ingest/embed";
+import { embedQuery } from "../ingest/embed";
 import { activeVersionIdsFor } from "../documents/routes";
 
 export interface RetrievedChunk {
@@ -17,7 +17,6 @@ export interface RetrievedChunk {
 }
 
 const TOP_K = 15;
-const TOP_N_RERANK = 6;
 
 /**
  * Retrieve the top chunks for a question, scoped to the user's currently-
@@ -47,24 +46,20 @@ export async function retrieveForQuery(
   const hits = resp.points;
   if (hits.length === 0) return [];
 
-  const chunkIds = hits.map((h: { id: string | number }) => String(h.id));
+  const scoreById = new Map<string, number>(
+    hits.map((h: { id: string | number; score?: number }) => [
+      String(h.id),
+      Number(h.score ?? 0),
+    ])
+  );
+  const chunkIds = [...scoreById.keys()];
   const chunkRows = await loadChunks(chunkIds, userId);
   if (chunkRows.length === 0) return [];
 
-  const reranked = await rerank(
-    query,
-    chunkRows.map((c) => ({ id: c.chunkId, text: c.text })),
-    Math.min(TOP_N_RERANK, chunkRows.length)
-  );
-
-  const byId = new Map(chunkRows.map((c) => [c.chunkId, c]));
-  return reranked
-    .map((r) => {
-      const c = byId.get(r.id);
-      if (!c) return null;
-      return { ...c, score: r.score };
-    })
-    .filter((x): x is RetrievedChunk => x !== null);
+  // Preserve Qdrant's ranking — the chunk-join may drop rows but we keep order.
+  return chunkRows
+    .map((c) => ({ ...c, score: scoreById.get(c.chunkId) ?? 0 }))
+    .sort((a, b) => b.score - a.score);
 }
 
 async function loadChunks(

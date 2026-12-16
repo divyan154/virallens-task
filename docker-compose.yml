@@ -41,7 +41,6 @@ services:
       COHERE_API_KEY: ${COHERE_API_KEY}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
       COHERE_EMBED_MODEL: ${COHERE_EMBED_MODEL:-embed-v4.0}
-      COHERE_RERANK_MODEL: ${COHERE_RERANK_MODEL:-rerank-v3.5}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-52428800}
     volumes:

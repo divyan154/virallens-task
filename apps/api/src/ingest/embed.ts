@@ -33,19 +33,3 @@ async function embedBatched(
   return out;
 }
 
-export async function rerank(
-  query: string,
-  docs: { id: string; text: string }[],
-  topN: number
-): Promise<{ id: string; score: number }[]> {
-  const resp = await cohere.v2.rerank({
-    model: env.cohereRerankModel,
-    query,
-    documents: docs.map((d) => d.text),
-    topN,
-  });
-  return resp.results.map((r) => ({
-    id: docs[r.index].id,
-    score: r.relevanceScore,
-  }));
-}

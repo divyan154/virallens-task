@@ -17,7 +17,6 @@ export const env = {
   cohereApiKey: req("COHERE_API_KEY"),
   anthropicModel: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
   cohereEmbedModel: process.env.COHERE_EMBED_MODEL ?? "embed-v4.0",
-  cohereRerankModel: process.env.COHERE_RERANK_MODEL ?? "rerank-v3.5",
   webOrigin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 50 * 1024 * 1024),
   uploadsDir: process.env.UPLOADS_DIR ?? "/app/uploads",
