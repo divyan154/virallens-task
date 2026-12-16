@@ -6,6 +6,10 @@ COPY packages/shared/package.json packages/shared/package.json
 RUN npm install --no-audit --no-fund
 COPY packages/shared ./packages/shared
 COPY apps/web ./apps/web
+# Next's rewrites() is evaluated at build time and baked into the routes manifest,
+# so the api hostname must be set here, not only at container runtime.
+ARG API_INTERNAL_URL=http://api:4000
+ENV API_INTERNAL_URL=$API_INTERNAL_URL
 RUN npm --workspace @virallens/shared run build && npm --workspace @virallens/web run build
 
 FROM node:20-bookworm-slim
