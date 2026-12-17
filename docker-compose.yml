@@ -39,7 +39,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY}
       COHERE_API_KEY: ${COHERE_API_KEY}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       COHERE_EMBED_MODEL: ${COHERE_EMBED_MODEL:-embed-v4.0}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-52428800}

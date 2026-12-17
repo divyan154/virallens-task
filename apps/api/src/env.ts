@@ -15,7 +15,7 @@ export const env = {
   jwtSecret: req("JWT_SECRET"),
   googleApiKey: req("GOOGLE_API_KEY"),
   cohereApiKey: req("COHERE_API_KEY"),
-  geminiModel: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
+  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
   cohereEmbedModel: process.env.COHERE_EMBED_MODEL ?? "embed-v4.0",
   webOrigin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 50 * 1024 * 1024),
