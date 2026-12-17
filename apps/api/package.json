@@ -24,7 +24,7 @@
     "multer": "^1.4.5-lts.1",
     "node-tesseract-ocr": "^2.2.1",
     "pdf-to-img": "^4.2.0",
-    "pdfjs-dist": "^4.7.76",
+    "pdfjs-dist": "4.2.67",
     "pg": "^8.13.0",
     "uuid": "^10.0.0",
     "zod": "^3.23.8"
