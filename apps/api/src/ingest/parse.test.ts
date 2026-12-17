@@ -18,6 +18,15 @@ const { parseFile } = require(path.join(
   "ingest",
   "parse.js"
 )) as typeof import("./parse");
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { chunkPages } = require(path.join(
+  __dirname,
+  "..",
+  "..",
+  "dist",
+  "ingest",
+  "chunk.js"
+)) as typeof import("./chunk");
 
 const SCAN_TEXT = "Scanned ViralLens document";
 
@@ -74,6 +83,35 @@ describe("parseFile", () => {
     },
     30_000
   );
+
+  // Models the real "upload a long scanned PDF" case. Every page is an image,
+  // every parsed page should be tagged OCR, and every chunk the chunker
+  // produces should inherit that OCR provenance so the UI can badge answers.
+  it.skipIf(!hasTesseract)(
+    "parses a multi-page scanned PDF and chunks propagate source=ocr",
+    async () => {
+      const pdf = await multiPageScannedPdf([
+        "Page one scanned document",
+        "Page two of the scanned material",
+      ]);
+      const file = path.join(scratch, "multi-scan.pdf");
+      await fs.writeFile(file, pdf);
+
+      const parsed = await parseFile(file, "application/pdf", "multi-scan.pdf");
+      expect(parsed.usedOcr).toBe(true);
+      expect(parsed.pages.length).toBe(2);
+      for (const p of parsed.pages) {
+        expect(p.source).toBe("ocr");
+      }
+
+      const chunks = chunkPages(parsed.pages);
+      expect(chunks.length).toBeGreaterThan(0);
+      for (const c of chunks) {
+        expect(c.source).toBe("ocr");
+      }
+    },
+    60_000
+  );
 });
 
 async function textLayerPdf(lines: string[]): Promise<Uint8Array> {
@@ -89,6 +127,18 @@ async function textLayerPdf(lines: string[]): Promise<Uint8Array> {
 }
 
 async function scannedPdf(text: string): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  addScannedPage(doc, text);
+  return doc.save();
+}
+
+async function multiPageScannedPdf(texts: string[]): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  for (const t of texts) await addScannedPage(doc, t);
+  return doc.save();
+}
+
+async function addScannedPage(doc: PDFDocument, text: string): Promise<void> {
   const W = 1200;
   const H = 400;
   const cvs = createCanvas(W, H);
@@ -99,10 +149,7 @@ async function scannedPdf(text: string): Promise<Uint8Array> {
   ctx.font = "bold 72px sans-serif";
   ctx.fillText(text, 40, 220);
   const png = cvs.toBuffer("image/png");
-
-  const doc = await PDFDocument.create();
   const img = await doc.embedPng(png);
   const page = doc.addPage([W, H]);
   page.drawImage(img, { x: 0, y: 0, width: W, height: H });
-  return doc.save();
 }
