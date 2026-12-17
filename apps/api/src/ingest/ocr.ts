@@ -2,7 +2,15 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import tesseract from "node-tesseract-ocr";
-import { pdf } from "pdf-to-img";
+
+// pdf-to-img is ESM-only and uses top-level await. Node 20 refuses to
+// require() such a graph, and TypeScript's `module: commonjs` rewrites a
+// plain `await import("pdf-to-img")` back to require() too. Wrapping the
+// import() in a `new Function` keeps the string hidden from the TS compiler,
+// so Node's native dynamic import runs at runtime.
+const importEsm = new Function("m", "return import(m)") as (
+  m: string
+) => Promise<{ pdf: (src: string, opts?: { scale?: number }) => Promise<AsyncIterable<Buffer>> }>;
 
 export interface OcrPage {
   pageNo: number;
@@ -20,6 +28,7 @@ export async function ocrPages(
 ): Promise<OcrPage[]> {
   const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "vl-ocr-"));
   try {
+    const { pdf } = await importEsm("pdf-to-img");
     const doc = await pdf(pdfPath, { scale: 2 });
     const wanted = new Set(pageNos);
     const out: OcrPage[] = [];
