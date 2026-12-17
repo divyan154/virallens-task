@@ -1,6 +1,15 @@
 import fs from "node:fs/promises";
 import mammoth from "mammoth";
 
+// pdfjs-dist ships only a .mjs legacy build. Node refuses to require() an
+// ESM graph that uses top-level await, and TypeScript's `module: commonjs`
+// rewrites a plain `await import()` back to require() — defeating the point.
+// Wrapping import() in a Function hides it from the TS compiler so Node's
+// native ESM loader runs at runtime. Same trick as in ingest/ocr.ts.
+const importEsm = new Function("m", "return import(m)") as (
+  m: string
+) => Promise<any>;
+
 export interface ParsedPage {
   pageNo: number;
   text: string;
@@ -49,7 +58,7 @@ export async function parseFile(
 
 async function parsePdf(filePath: string): Promise<ParseResult> {
   // pdfjs-dist ships as an ESM module in v4; use the legacy build for Node.
-  const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdfjs: any = await importEsm("pdfjs-dist/legacy/build/pdf.mjs");
   const data = new Uint8Array(await fs.readFile(filePath));
   const doc = await pdfjs.getDocument({
     data,

@@ -7,7 +7,9 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "migrate": "tsx src/db/migrate.ts"
+    "migrate": "tsx src/db/migrate.ts",
+    "pretest": "tsc -p tsconfig.json",
+    "test": "vitest run"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",
@@ -39,7 +41,9 @@
     "@types/node": "^22.7.0",
     "@types/pg": "^8.11.10",
     "@types/uuid": "^10.0.0",
+    "pdf-lib": "^1.17.1",
     "tsx": "^4.19.1",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2"
   }
 }
