@@ -37,9 +37,9 @@ services:
       DATABASE_URL: postgres://virallens:virallens@postgres:5432/virallens
       QDRANT_URL: http://qdrant:6333
       JWT_SECRET: ${JWT_SECRET}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
       COHERE_API_KEY: ${COHERE_API_KEY}
-      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       COHERE_EMBED_MODEL: ${COHERE_EMBED_MODEL:-embed-v4.0}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-52428800}

@@ -1,8 +1,8 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenAI } from "@google/genai";
 import { env } from "../env";
 import type { RetrievedChunk } from "./retrieve";
 
-export const anthropic = new Anthropic({ apiKey: env.anthropicApiKey });
+const genai = new GoogleGenAI({ apiKey: env.googleApiKey });
 
 const SYSTEM = `You are ViralLens, a precise assistant that answers questions strictly from a user's own uploaded documents.
 
@@ -15,17 +15,22 @@ Rules:
 
 export interface AnswerArgs {
   question: string;
-  history: { role: "user" | "assistant"; content: string }[];
   chunks: RetrievedChunk[];
   onDelta: (text: string) => void;
 }
 
+/**
+ * Each message is a standalone LLM call: no prior turns are sent. This keeps
+ * free-tier token use predictable and makes every answer reproducible from
+ * (question, chunks) alone. The trade-off — follow-ups like "what about page
+ * 5?" lose the referent — is called out in the README.
+ */
 export async function streamAnswer(args: AnswerArgs): Promise<string> {
   const sourcesBlock = args.chunks
     .map(
       (c, i) =>
         `[${i + 1}] ${c.documentName} (v${c.versionNo}, p.${c.pageFrom}${
-          c.pageTo !== c.pageFrom ? `–${c.pageTo}` : ""
+          c.pageTo !== c.pageFrom ? `-${c.pageTo}` : ""
         }${c.source === "ocr" ? ", OCR" : ""})\n${c.text}`
     )
     .join("\n\n---\n\n");
@@ -34,57 +39,24 @@ export async function streamAnswer(args: AnswerArgs): Promise<string> {
     ? `SOURCES:\n\n${sourcesBlock}\n\n---\n\nQUESTION: ${args.question}`
     : `No documents matched. Reply exactly: "I can't find that in your documents."`;
 
-  const messages = [
-    ...args.history.map((m) => ({ role: m.role, content: m.content })),
-    { role: "user" as const, content: userTurn },
-  ];
-
   let full = "";
-  const stream = anthropic.messages.stream({
-    model: env.anthropicModel,
-    max_tokens: 1024,
-    system: SYSTEM,
-    messages,
+  const stream = await genai.models.generateContentStream({
+    model: env.geminiModel,
+    contents: userTurn,
+    config: {
+      systemInstruction: SYSTEM,
+      maxOutputTokens: 1024,
+      temperature: 0.2,
+    },
   });
-  for await (const event of stream) {
-    if (
-      event.type === "content_block_delta" &&
-      event.delta.type === "text_delta"
-    ) {
-      const t = event.delta.text;
-      full += t;
-      args.onDelta(t);
+  for await (const chunk of stream) {
+    const text = chunk.text;
+    if (text) {
+      full += text;
+      args.onDelta(text);
     }
   }
   return full;
-}
-
-/**
- * Rewrite a follow-up question into a standalone query, using the last few
- * turns of history so retrieval has enough context ("what about page 5?" →
- * "what does the 2024 report say on page 5?").
- */
-export async function condenseQuery(
-  question: string,
-  history: { role: "user" | "assistant"; content: string }[]
-): Promise<string> {
-  if (history.length === 0) return question;
-  const last = history.slice(-6);
-  const resp = await anthropic.messages.create({
-    model: env.anthropicModel,
-    max_tokens: 200,
-    system:
-      "Rewrite the user's latest question as a standalone search query that makes sense without the prior turns. Return ONLY the query, no quotes, no commentary. If the question is already standalone, return it unchanged.",
-    messages: [
-      ...last.map((m) => ({ role: m.role, content: m.content })),
-      { role: "user" as const, content: question },
-    ],
-  });
-  const text = resp.content
-    .map((b) => (b.type === "text" ? b.text : ""))
-    .join("")
-    .trim();
-  return text || question;
 }
 
 /** Parse "[1, 3]" etc. from an answer so the UI only shows cited sources. */

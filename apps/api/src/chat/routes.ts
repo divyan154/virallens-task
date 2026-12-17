@@ -3,7 +3,7 @@ import { z } from "zod";
 import { pool } from "../db/pool";
 import { requireAuth } from "../auth/middleware";
 import { retrieveForQuery } from "./retrieve";
-import { citedIndexes, condenseQuery, streamAnswer } from "./answer";
+import { citedIndexes, streamAnswer } from "./answer";
 import type { ChatCitation, ChatMessage, ChatSessionSummary } from "@virallens/shared";
 
 export const chatRouter = Router();
@@ -74,24 +74,14 @@ chatRouter.post("/sessions/:id/messages", async (req, res) => {
   }
 
   // Save the user message first so a client crash during streaming doesn't lose it.
+  // We persist history for the UI but DO NOT send it to the LLM — every answer
+  // is a standalone call over (question, retrieved chunks).
   const userMsg = await pool.query(
     `INSERT INTO chat_messages (session_id, role, content)
      VALUES ($1, 'user', $2) RETURNING id, created_at`,
     [sessionId, parsed.data.content]
   );
   const userMessageId: string = userMsg.rows[0].id;
-
-  // Pull history (older → newer, excluding the just-inserted user turn).
-  const histRows = await pool.query(
-    `SELECT role, content FROM chat_messages
-      WHERE session_id = $1 AND id <> $2
-      ORDER BY created_at ASC`,
-    [sessionId, userMessageId]
-  );
-  const history = histRows.rows.map((r) => ({
-    role: r.role as "user" | "assistant",
-    content: r.content as string,
-  }));
 
   // SSE setup.
   res.setHeader("Content-Type", "text/event-stream");
@@ -107,8 +97,7 @@ chatRouter.post("/sessions/:id/messages", async (req, res) => {
   send("user_message", { id: userMessageId, createdAt: userMsg.rows[0].created_at });
 
   try {
-    const standalone = await condenseQuery(parsed.data.content, history);
-    const chunks = await retrieveForQuery(userId, standalone);
+    const chunks = await retrieveForQuery(userId, parsed.data.content);
 
     const citationsPayload: ChatCitation[] = chunks.map((c) => ({
       chunkId: c.chunkId,
@@ -125,7 +114,6 @@ chatRouter.post("/sessions/:id/messages", async (req, res) => {
     let answerText = "";
     answerText = await streamAnswer({
       question: parsed.data.content,
-      history,
       chunks,
       onDelta: (t) => send("delta", t),
     });
